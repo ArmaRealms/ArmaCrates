@@ -24,6 +24,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
@@ -376,6 +377,18 @@ public class SelectCrateListener implements Listener {
     private void closeSession(final Player player) {
         cleanupSession(player);
         player.closeInventory(InventoryCloseEvent.Reason.PLUGIN);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlayerCommand(final PlayerCommandPreprocessEvent event) {
+        final Player player = event.getPlayer();
+        final Crate crate = this.crateManager.getOpeningCrate(player);
+        if (crate != null && crate.getCrateType() == CrateType.select_crate
+                && player.getOpenInventory().getTopInventory().getHolder(false) instanceof CratePrizeMenu holder
+                && holder.getCrate() == crate) {
+            // Invalidate even a queued confirmation before the command can change the player's keys.
+            closeSession(player);
+        }
     }
 
     /**

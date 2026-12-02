@@ -31,6 +31,7 @@ import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,6 +43,27 @@ import static org.mockito.Mockito.when;
 class ConcurrentKeyDeliveryTest {
     @TempDir
     Path directory;
+
+    @Test
+    void virtualDebitRequiresTheFullBalance() {
+        final CrazyCrates plugin = mock(CrazyCrates.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
+        final UUID uuid = UUID.randomUUID();
+        final YamlConfiguration data = new YamlConfiguration();
+        final Crate crate = mock(Crate.class);
+        when(plugin.getFileManager().getFile(Files.DATA)).thenReturn(data);
+        when(plugin.getCrateManager().getCrateFromName("Example")).thenReturn(crate);
+        when(crate.getName()).thenReturn("Example");
+        data.set("Players." + uuid + ".Example", 1);
+        try (var singleton = mockStatic(CrazyCrates.class)) {
+            singleton.when(CrazyCrates::get).thenReturn(plugin);
+            final BukkitUserManager users = new BukkitUserManager();
+            assertFalse(users.takeKeys(2, uuid, "Example", KeyType.virtual_key, false));
+            assertEquals(1, users.getVirtualKeys(uuid, "Example"));
+            assertTrue(users.takeKeys(1, uuid, "Example", KeyType.virtual_key, false));
+            assertFalse(users.takeKeys(1, uuid, "Example", KeyType.virtual_key, false));
+            assertEquals(0, users.getVirtualKeys(uuid, "Example"));
+        }
+    }
 
     @Test
     void savesOverlappingDeliveriesWithoutLosingOrDuplicatingBalances() throws Exception {

@@ -123,7 +123,10 @@ public class BaseKeyCommand extends BaseCommand {
         // If the event is cancelled, We return.
         if (event.isCancelled()) return;
 
-        this.userManager.takeKeys(amount, sender.getUniqueId(), crate.getName(), KeyType.virtual_key, false);
+        if (!this.userManager.takeKeys(amount, sender.getUniqueId(), crate.getName(), KeyType.virtual_key, false)) {
+            sender.sendMessage(Messages.transfer_not_enough_keys.getMessage(placeholders, sender));
+            return;
+        }
         this.userManager.addKeys(amount, player.getUniqueId(), crate.getName(), KeyType.virtual_key);
 
         sender.sendMessage(Messages.transfer_sent_keys.getMessage(placeholders, sender));

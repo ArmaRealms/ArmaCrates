@@ -255,10 +255,11 @@ public class BukkitUserManager extends UserManager {
             case virtual_key -> {
                 synchronized (this.data) {
                     int keys = getVirtualKeys(uuid, crate.getName());
+                    if (amount < 0 || keys < amount) return false;
 
                     this.data.set("Players." + uuid + ".Name", player.getName());
 
-                    int newAmount = Math.max((keys - amount), 0);
+                    int newAmount = keys - amount;
 
                     if (newAmount < 1) {
                         this.data.set("Players." + uuid + "." + crate.getName(), null);

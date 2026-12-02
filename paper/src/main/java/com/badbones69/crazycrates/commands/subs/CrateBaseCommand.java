@@ -147,7 +147,10 @@ public class CrateBaseCommand extends BaseCommand {
         // If the event is cancelled, We return.
         if (event.isCancelled()) return;
 
-        this.userManager.takeKeys(amount, sender.getUniqueId(), crate.getName(), KeyType.virtual_key, false);
+        if (!this.userManager.takeKeys(amount, sender.getUniqueId(), crate.getName(), KeyType.virtual_key, false)) {
+            sender.sendMessage(Messages.transfer_not_enough_keys.getMessage("%crate%", crateName, sender));
+            return;
+        }
         this.userManager.addKeys(amount, player.getUniqueId(), crate.getName(), KeyType.virtual_key);
 
         final Map<String, String> placeholders = new HashMap<>();
@@ -861,9 +864,12 @@ public class CrateBaseCommand extends BaseCommand {
         if (player != null) {
             placeholders.put("%player%", player.getName());
 
-            final int totalKeys = this.userManager.getTotalKeys(player.getUniqueId(), crate.getName());
+            final int available = type == KeyType.physical_key
+                    ? this.userManager.getPhysicalKeys(player.getUniqueId(), crate.getName())
+                    : this.userManager.getVirtualKeys(player.getUniqueId(), crate.getName());
+            final int debit = Math.min(amount, available);
 
-            if (totalKeys < 1) {
+            if (debit < 1 || !this.userManager.takeKeys(debit, player.getUniqueId(), crate.getName(), type, false)) {
                 this.plugin.debug(() -> "The player " + player.getName() + " does not have enough keys to take.", Level.WARNING);
 
                 placeholders.put("%amount%", String.valueOf(amount));
@@ -878,16 +884,7 @@ public class CrateBaseCommand extends BaseCommand {
                 return;
             }
 
-            // If total keys is 30, Amount is 35.
-            // It will check the key type and fetch the keys of the type, and it will set amount to the current virtual keys or physical keys.
-            // If the check doesn't meet, It just uses amount as is.
-            if (totalKeys < amount) {
-                amount = type == KeyType.physical_key ? this.userManager.getPhysicalKeys(player.getUniqueId(), crate.getName()) : this.userManager.getVirtualKeys(player.getUniqueId(), crate.getName());
-            }
-
-            this.userManager.takeKeys(amount, player.getUniqueId(), crate.getName(), type, false);
-
-            placeholders.put("%amount%", String.valueOf(amount));
+            placeholders.put("%amount%", String.valueOf(debit));
 
             if (sender instanceof final Player human) {
                 human.sendMessage(Messages.take_player_keys.getMessage(placeholders, human));
@@ -934,8 +931,7 @@ public class CrateBaseCommand extends BaseCommand {
         for (final Crate crate : this.crateManager.getUsableCrates()) {
             final String crateName = crate.getName();
             final int amount = this.userManager.getVirtualKeys(player.getUniqueId(), crateName);
-            if (amount > 0) {
-                this.userManager.takeKeys(amount, player.getUniqueId(), crateName, KeyType.virtual_key, false);
+            if (amount > 0 && this.userManager.takeKeys(amount, player.getUniqueId(), crateName, KeyType.virtual_key, false)) {
                 placeholders.put("%crate%", crateName);
                 placeholders.put("%key%", crate.getKeyName());
                 placeholders.put("%amount%", String.valueOf(amount));

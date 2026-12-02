@@ -19,6 +19,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -205,6 +206,40 @@ class SelectCrateListenerTest {
         click(49);
         tick();
         verify(users, never()).takeKeys(anyInt(), any(), anyString(), any(), anyBoolean());
+        delivery.verifyNoInteractions();
+    }
+
+    @Test void playerCommandClosesMenuAndInvalidatesQueuedConfirmation() {
+        click(0);
+        click(49);
+        final PlayerCommandPreprocessEvent command = mock(PlayerCommandPreprocessEvent.class);
+        when(command.getPlayer()).thenReturn(player);
+        listener.onPlayerCommand(command);
+        verify(player).closeInventory(InventoryCloseEvent.Reason.PLUGIN);
+        verify(command, never()).setCancelled(true);
+        tick();
+        verify(users, never()).takeKeys(anyInt(), any(), anyString(), any(), anyBoolean());
+        verify(inventory, never()).setStorageContents(any());
+        delivery.verifyNoInteractions();
+    }
+
+    @Test void playerCommandLeavesOtherMenusOpen() {
+        when(top.getHolder(false)).thenReturn(null);
+        final PlayerCommandPreprocessEvent command = mock(PlayerCommandPreprocessEvent.class);
+        when(command.getPlayer()).thenReturn(player);
+        listener.onPlayerCommand(command);
+        verify(player, never()).closeInventory(any());
+    }
+
+    @Test void removedPhysicalKeyCannotPayForQueuedConfirmation() {
+        when(manager.getPlayerKeyType(player)).thenReturn(KeyType.physical_key);
+        when(inventory.getStorageContents()).thenReturn(new ItemStack[]{key});
+        click(0);
+        click(49);
+        when(inventory.getStorageContents()).thenReturn(new ItemStack[1]);
+        tick();
+        verify(player).sendMessage(contains("No keys"));
+        verify(inventory, never()).setStorageContents(any());
         delivery.verifyNoInteractions();
     }
 
